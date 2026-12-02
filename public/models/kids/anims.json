@@ -1,0 +1,140 @@
+[
+  {
+    "name": "idle",
+    "duration": 1.333,
+    "loop": true,
+    "source": "Kenney idle"
+  },
+  {
+    "name": "walk",
+    "duration": 0.667,
+    "loop": true,
+    "source": "Kenney walk"
+  },
+  {
+    "name": "sprint",
+    "duration": 0.5,
+    "loop": true,
+    "source": "Kenney sprint"
+  },
+  {
+    "name": "jump",
+    "duration": 0.5,
+    "loop": false,
+    "source": "Kenney jump"
+  },
+  {
+    "name": "fall",
+    "duration": 0.333,
+    "loop": false,
+    "source": "Kenney fall"
+  },
+  {
+    "name": "crouch",
+    "duration": 0.167,
+    "loop": true,
+    "source": "Kenney crouch"
+  },
+  {
+    "name": "sit",
+    "duration": 0.167,
+    "loop": true,
+    "source": "Kenney sit"
+  },
+  {
+    "name": "pickup",
+    "duration": 0.333,
+    "loop": false,
+    "source": "Kenney pick-up"
+  },
+  {
+    "name": "nod",
+    "duration": 0.667,
+    "loop": false,
+    "source": "Kenney emote-yes"
+  },
+  {
+    "name": "shake",
+    "duration": 0.667,
+    "loop": false,
+    "source": "Kenney emote-no"
+  },
+  {
+    "name": "interact",
+    "duration": 0.667,
+    "loop": false,
+    "source": "Kenney interact-right"
+  },
+  {
+    "name": "skate",
+    "duration": 0.517,
+    "loop": true,
+    "source": "Kenney Mini Skate skate"
+  },
+  {
+    "name": "skateStand",
+    "duration": 0.5,
+    "loop": true,
+    "source": "Kenney Mini Skate skate-stand"
+  },
+  {
+    "name": "skateAir",
+    "duration": 0.667,
+    "loop": false,
+    "source": "Kenney Mini Skate skate-air"
+  },
+  {
+    "name": "skateGrab",
+    "duration": 0.5,
+    "loop": false,
+    "source": "Kenney Mini Skate skate-grab"
+  },
+  {
+    "name": "jog",
+    "duration": 0.933,
+    "loop": true,
+    "source": "Quaternius 動作庫 1 Jog_Fwd_Loop"
+  },
+  {
+    "name": "crouchWalk",
+    "duration": 2,
+    "loop": true,
+    "source": "Quaternius 動作庫 1 Crouch_Fwd_Loop"
+  },
+  {
+    "name": "foldArms",
+    "duration": 2.5,
+    "loop": true,
+    "source": "Quaternius 動作庫 2 Idle_FoldArms_Loop"
+  },
+  {
+    "name": "phone",
+    "duration": 2.933,
+    "loop": true,
+    "source": "Quaternius 動作庫 2 Idle_TalkingPhone_Loop"
+  },
+  {
+    "name": "throw",
+    "duration": 1.333,
+    "loop": false,
+    "source": "Quaternius 動作庫 2 OverhandThrow"
+  },
+  {
+    "name": "water",
+    "duration": 3.8,
+    "loop": false,
+    "source": "Quaternius 動作庫 2 Farm_Watering"
+  },
+  {
+    "name": "carry",
+    "duration": 2,
+    "loop": true,
+    "source": "Quaternius 動作庫 2 Walk_Carry_Loop"
+  },
+  {
+    "name": "ninjaJump",
+    "duration": 0.967,
+    "loop": false,
+    "source": "Quaternius 動作庫 2 NinjaJump_Start"
+  }
+]
