@@ -45,9 +45,12 @@ export function trunkRadius(v: number): number {
   return SHAPES[v % SHAPES.length].trunkR;
 }
 
-export function treeShape(v: number): ReturnType<typeof generateTree> {
-  return generateTree({ ...SHAPES[v % SHAPES.length], seed: 1000 + v * 77 });
+/** lite：中低畫質用的省版樹冠（卡片少、每張大一點，樹冠一樣滿但疊的層少；葉片卡片一層層疊是樹最貴的地方） */
+export function treeShape(v: number, lite = false): ReturnType<typeof generateTree> {
+  const s = SHAPES[v % SHAPES.length];
+  return generateTree({ ...s, ...(lite ? { leafCards: Math.round(s.leafCards * LITE.cards), leafSize: s.leafSize * LITE.size } : {}), seed: 1000 + v * 77 });
 }
+const LITE = { cards: 0.6, size: 1.15 } as const;
 
 const SHAPES: Omit<TreeParams, "seed">[] = [
   // 葉團卡片約 1.4 公尺：葉團圖裡約 30 片葉子，一片約 10 公分，接近真實的樟樹葉
@@ -56,12 +59,12 @@ const SHAPES: Omit<TreeParams, "seed">[] = [
   { height: 13, trunkR: 0.24, crownStart: 0.45, mainBranches: 6, leafSize: 1.3, leafCards: 10 },  // 高瘦型
 ];
 
-export function createTrees(spots: TreeSpot[], heightAt: HeightFn, bark: THREE.Material, leaves: THREE.Material[]): THREE.Group {
+export function createTrees(spots: TreeSpot[], heightAt: HeightFn, bark: THREE.Material, leaves: THREE.Material[], lite = false): THREE.Group {
   const group = new THREE.Group();
   for (let v = 0; v < VARIANTS; v++) {
     const mine = spots.filter((t) => t.variant === v);
     if (!mine.length) continue;
-    const geo = treeShape(v);
+    const geo = treeShape(v, lite);
     const wood = new THREE.InstancedMesh(geo.wood, bark, mine.length);
     const leaf = new THREE.InstancedMesh(geo.leaves, leaves[v % leaves.length], mine.length);
     for (const mesh of [wood, leaf]) {

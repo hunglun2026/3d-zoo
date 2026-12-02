@@ -17,7 +17,8 @@ const FOREST_NIGHT = 0.45; // 夜晚樹林地面亮度剩幾成：夜晚曝光 2
 export interface GroundMaterial { material: THREE.MeshStandardMaterial; setNight(level: number): void }
 
 /** zone：館區範圍，離它 RIM_START 公尺外開始換成樹林色 */
-export function createGroundMaterial(lawn: PBRSet, paving: PBRSet, mask: PathMask, zone: Rect, register: (m: THREE.Material) => void): GroundMaterial {
+/** cheap：中低畫質用的簡化版（草皮只取一次貼圖、明暗只算一次雜訊）：地面占滿畫面，內建顯示晶片上一格省好幾毫秒（2026-12-02 量地形約占 5 毫秒） */
+export function createGroundMaterial(lawn: PBRSet, paving: PBRSet, mask: PathMask, zone: Rect, register: (m: THREE.Material) => void, cheap = false): GroundMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: lawn.map, normalMap: lawn.normalMap, roughnessMap: lawn.roughnessMap,
     roughness: 1, metalness: 0,
@@ -64,15 +65,23 @@ float gNoise(vec2 p) {
       paveK *= smoothstep(0.0, maskFade, min(toEdge.x, toEdge.y));
       vec2 paveUv = vec2(vGroundXZ.x, -vGroundXZ.y) * paveScale; // 跟地形 UV 同方向（u = x、v = -z），法線方向才一致
       // 草皮：兩種尺寸混合＋約 25 公尺的明暗與色偏，遠看才不會一格一格
+#ifdef GROUND_CHEAP
+      vec4 lawnC = texture2D(map, vMapUv);
+      float macro = gNoise(vGroundXZ / 25.0);
+#else
       vec4 lawnC = mix(texture2D(map, vMapUv), texture2D(map, vMapUv * 0.27 + vec2(0.31, 0.17)), 0.45);
       float macro = gNoise(vGroundXZ / 25.0) * 0.65 + gNoise(vGroundXZ / 7.0) * 0.35;
+#endif
       lawnC.rgb *= mix(vec3(0.66, 0.78, 0.66), vec3(0.88, 0.97, 0.86), macro); // 偏深、少一點黃：加了白天鮮豔度之後原本的草皮會變螢光綠（2026-12-01）
       diffuseColor *= mix(lawnC, texture2D(paveMap, paveUv) * vec4(vec3(0.86), 1.0), paveK); // 水泥磚壓暗一成多：太陽下整條路亮成白色
       // 近山的樹林地面：深淺兩種綠依 60 與 18 公尺的雜訊混，像一叢叢樹冠
       vec2 outZ = max(max(zoneRect.xy - vGroundXZ, vGroundXZ - zoneRect.zw), 0.0);
       float wild = smoothstep(forestFrom.x, forestFrom.x + forestFrom.y, length(outZ));
-      vec3 canopy = mix(forestA, forestB, gNoise(vGroundXZ / 60.0) * 0.6 + gNoise(vGroundXZ / 18.0) * 0.4) * forestNight;
-      diffuseColor.rgb = mix(diffuseColor.rgb, canopy, wild);`);
+      if (wild > 0.0) { // 館區裡（大部分畫面）不用算樹林色的兩次雜訊
+        vec3 canopy = mix(forestA, forestB, gNoise(vGroundXZ / 60.0) * 0.6 + gNoise(vGroundXZ / 18.0) * 0.4) * forestNight;
+        diffuseColor.rgb = mix(diffuseColor.rgb, canopy, wild);
+      }`);
+    if (cheap) s.fragmentShader = "#define GROUND_CHEAP\n" + s.fragmentShader;
     s.fragmentShader = replaceInclude(s.fragmentShader, "roughnessmap_fragment", `
       float roughnessFactor = roughness * mix(texture2D(roughnessMap, vRoughnessMapUv).g, texture2D(paveRough, paveUv).g, paveK);`);
     s.fragmentShader = replaceInclude(s.fragmentShader, "normal_fragment_maps", `

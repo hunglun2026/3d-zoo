@@ -64,7 +64,7 @@ const going = peekHandoff(); // 從別的館區走過來：載入畫面接著淡
 if (going?.zone === zoneKey) { const el = document.getElementById("load"); if (el) el.textContent = HUD_TEXT.map.going.replace("{名}", ZONE_NAMES[going.zone]?.name ?? going.zone); }
 addEventListener("hashchange", () => location.reload()); // 畫質與館區只在啟動時讀，改了網址參數就重新載入
 const zoneReady = Promise.all([loadZooMap("/data/zoo-map.json"), loadFacadeAtlas("/tex/facade/atlas.json")]).then(async ([map, atlas]) => {
-  const zone = await buildZone(scene, renderer, (m) => light.setupMaterial(m), map, atlas, zoneKey, { grass: tier.grass, visitors: tier.visitors, nightDetail: tier.name !== "low" });
+  const zone = await buildZone(scene, renderer, (m) => light.setupMaterial(m), map, atlas, zoneKey, { grass: tier.grass, visitors: tier.visitors, nightDetail: tier.name !== "low", cheapGround: tier.name !== "high" });
   fogRig.setBounds(expandRect(zone.rect, TERRAIN_FAR)); // 地形盡頭前霧要補滿
   scene.add(createHills(zone.center, zone.rect, TERRAIN_FAR, zone.heightAt, fogRig.cube)); // 四周的山（自己算霧，見 hills.ts）
   lampLights.setSpots(zone.lamps.lights);
@@ -112,7 +112,9 @@ resize();
 
 // 掉幀自動降級：前 4 秒不算（剛載入），之後每 2.5 秒量一次平均 FPS，低於 FPS_TARGET 就降一級（網址指定畫質時不降）
 let last = performance.now(), warm = 0, fpsT = 0, fpsN = 0, fps = 60;
+const LOCK_MS = 1000 / 30 - 4; // 鎖 30 FPS 時，離上一格不到這麼久就先不畫（留 4 毫秒誤差，60Hz 螢幕剛好每兩次更新畫一格）
 function frame(now: number): void {
+  if (tier.lock30 && now - last < LOCK_MS) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   warm += dt;
   if (warm > 4) {

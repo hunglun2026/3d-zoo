@@ -69,7 +69,8 @@ export interface Circle { x: number; z: number; r: number }
 
 /** 依畫質決定要不要做的細節（只在載入時讀） */
 /** nightDetail：串燈燈泡放密一點（低畫質關掉，省一半燈泡） */
-export interface ZoneOptions { grass: boolean; visitors: number; nightDetail: boolean }
+/** cheapGround：地面用簡化版材質、樹用省版樹冠（中低畫質） */
+export interface ZoneOptions { grass: boolean; visitors: number; nightDetail: boolean; cheapGround: boolean }
 
 const WINDOW_GLOW = 1.6; // 夜晚窗戶最亮的發光強度：曝光 2.2 之下看得出暖黃，又不會亮成白色
 const SIGN_GLOW = 0.45;  // 夜晚告示牌背光：看得清字就好，太亮會蓋過路燈
@@ -135,7 +136,7 @@ export async function buildZone(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const rings = buildings.map((b) => normalizeRing(b.p));
   const aprons = rings.map((r) => offsetRing(r, APRON));
   const mask = createPathMask(maskRect, paths, aprons, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  const ground = createGroundMaterial(loadPBRSet("lawn_gemini", 3, renderer), loadPBRSet("real_pavement", 2.4, renderer) /* 淺灰水泥磚，照臺北市立動物園真實步道（2026-12-01 參考維基共享資源照片） */, mask, rect, register);
+  const ground = createGroundMaterial(loadPBRSet("lawn_gemini", 3, renderer), loadPBRSet("real_pavement", 2.4, renderer) /* 淺灰水泥磚，照臺北市立動物園真實步道（2026-12-01 參考維基共享資源照片） */, mask, rect, register, opt.cheapGround);
   const terrain = createTerrain(rect, height, ground.material);
   scene.add(terrain.mesh);
 
@@ -283,7 +284,7 @@ function addTrees(ctx: Ctx, opt: ZoneOptions, pen: PenSpot | null): { treeSpots:
   const near = expandRect(ctx.rect, TREE_REACH);
   const treeSpots = placeTrees(near, ctx.paths, ctx.rings, ctx.key, { exclude: pen ? penRect(pen) : undefined }) // 圍欄裡不種樹
     .filter((t) => !ctx.plan || !nearRing([t.x, t.z], ctx.plan.outer, CROWN_KEEP)); // 樹冠不能伸進走得進去的建築（室內看得到）
-  const trees = createTrees(treeSpots, ctx.heightAt, bark, leaves);
+  const trees = createTrees(treeSpots, ctx.heightAt, bark, leaves, opt.cheapGround);
   toDetailLayer(trees);
   ctx.scene.add(trees);
 
