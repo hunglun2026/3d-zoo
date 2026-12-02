@@ -2,11 +2,11 @@
 // - 按 M／點小地圖／手機地圖鈕開關大地圖；地圖開著照樣可以走（Steve 2026-12-02）
 // - 點館區裡的地方：地圖上沿步道畫路線、一個點跑過去（TRAVEL_SPEED），跑到就把角色放到那裡（不用真的走，省時間也省效能）
 // - 點別的館區：地圖上跑完就淡出、換館區（整頁重新載入），角色在那個館區的目的地出現（交接資料 handoff.ts）
-// - 走到館區範圍邊緣還往外推：外面是別的館區就換過去，不是就提示走不過去（不然像撞到看不見的牆）
+// - 走到館區範圍邊緣還往外推：提示走不過去、要走拱門（不然像撞到看不見的牆）；穿過館區之間的拱門換館區是 gateFlow.ts 呼叫 leave
 import * as THREE from "three";
 import type { ZooMap } from "../data/zooMap";
 import { zoneRect } from "../data/zooMap";
-import { pointInRing, type Rect, type Vec2 } from "../data/geom";
+import { pointAlong, pointInRing, type Rect, type Vec2 } from "../data/geom";
 import { hashWith } from "../data/hashParams";
 import { ZONE_NAMES } from "../data/zoneNames";
 import type { ZoneWorld } from "../world/zoneScene";
@@ -23,9 +23,8 @@ const TRAVEL_TIME = [0.8, 3] as const; // 最短、最長跑幾秒：太快看�
 const DOOR_IN = 2.5;       // 點熊貓館裡面（玻璃後的展場進不去）時停在門裡多深（公尺）
 const MAP_REDRAW = 1 / 15; // 地圖開著時多久重畫一次（秒）：箭頭跟著玩家動
 const EDGE = 1.0;          // 離館區範圍邊緣這麼近算走到邊緣（公尺）：玩家走不出範圍
-const EDGE_PUSH = 0.5;     // 在邊緣往外推多久就換館區（秒）：只是擦過邊不算
-const EDGE_LOOK = 25;      // 往前看多遠找下一個館區（公尺）
-const EDGE_NEAR = 120;     // 前面沒有館區範圍時，離最近的館區範圍多近才換過去（公尺）
+const EDGE_PUSH = 0.5;     // 在邊緣往外推多久才提示（秒）：只是擦過邊不算
+const EDGE_LOOK = 5;       // 往前看幾公尺還在範圍裡，就是沿著邊走、不是往外推（公尺）
 const EDGE_SAY = 6;        // 「走不過去」多久才再說一次（秒）
 
 export interface NavFlow {
@@ -38,6 +37,8 @@ export interface NavFlow {
   travelTo(p: Vec2): void;
   /** 跟按大地圖的館區按鈕一樣（測試用） */
   travelZone(key: string): void;
+  /** 換館區：淡出、存交接（在 at 出生面向 yaw）、整頁重新載入（gateFlow 穿過拱門時呼叫） */
+  leave(key: string, at: Vec2, yaw: number): void;
   dispose(): void;
 }
 
@@ -101,22 +102,16 @@ export function createNavFlow(map: ZooMap, zone: ZoneWorld, graph: PathGraph, in
     return { points: near, goal: near[near.length - 1] };
   }
 
-  /** 走到館區邊緣還往前推：前面是別的館區就換過去 */
+  /** 走到館區邊緣還往前推：提示要走拱門 */
   function edgeCheck(dt: number, moving: boolean): void {
     const atEdge = here[0] < r.x0 + EDGE || here[0] > r.x1 - EDGE || here[1] < r.z0 + EDGE || here[1] > r.z1 - EDGE;
     push = atEdge && moving ? push + dt : 0;
     if (push < EDGE_PUSH) return;
     push = 0;
     const ahead: Vec2 = [here[0] + Math.sin(hereYaw) * EDGE_LOOK, here[1] + Math.cos(hereYaw) * EDGE_LOOK];
-    if (inRect(ahead, r)) return; // 是沿著邊走，不是往外推
-    const key = nextZone(map, zone.key, ahead);
-    if (key) {
-      const at = nearestNode(worldGraph(), ahead, zoneRect(map.zones[key]));
-      switchZone(key, at, hereYaw);
-    } else if (clock - saidAt > EDGE_SAY) {
-      saidAt = clock;
-      hud.say(HUD_TEXT.guide, HUD_TEXT.map.edge);
-    }
+    if (inRect(ahead, r) || clock - saidAt < EDGE_SAY) return; // 沿著邊走、或剛說過
+    saidAt = clock;
+    hud.say(HUD_TEXT.guide, HUD_TEXT.map.edge);
   }
 
   return {
@@ -124,6 +119,7 @@ export function createNavFlow(map: ZooMap, zone: ZoneWorld, graph: PathGraph, in
     get traveling() { return !!travel; },
     travelTo,
     travelZone,
+    leave: (key, at, yaw) => switchZone(key, at, yaw),
     update(dt, pos, playerYaw, moving) {
       clock += dt;
       here = [pos.x, pos.z]; hereYaw = playerYaw;
@@ -144,19 +140,6 @@ export function createNavFlow(map: ZooMap, zone: ZoneWorld, graph: PathGraph, in
   };
 }
 
-/** 前面那一點是哪個館區：在誰的範圍裡；都不在就挑範圍最近、EDGE_NEAR 以內的 */
-function nextZone(map: ZooMap, current: string, p: Vec2): string | null {
-  let best: string | null = null, bestD = EDGE_NEAR;
-  for (const key of map.zoneOrder) {
-    const z = map.zones[key];
-    if (!z || key === current) continue;
-    const rr = zoneRect(z);
-    const d = Math.hypot(Math.max(rr.x0 - p[0], 0, p[0] - rr.x1), Math.max(rr.z0 - p[1], 0, p[1] - rr.z1));
-    if (d < bestD) { bestD = d; best = key; }
-  }
-  return best;
-}
-
 function inRect(p: Vec2, r: Rect): boolean {
   return p[0] >= r.x0 && p[0] <= r.x1 && p[1] >= r.z0 && p[1] <= r.z1;
 }
@@ -170,14 +153,4 @@ function nearestNode(g: PathGraph, p: Vec2, area: Rect): Vec2 {
     if (e < d) { d = e; best = n; }
   }
   return best ?? p;
-}
-
-/** 沿折線走 s 公尺的位置 */
-function pointAlong(pts: Vec2[], s: number): Vec2 {
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (s <= l) return l > 0 ? [a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l] : a;
-    s -= l;
-  }
-  return pts[pts.length - 1];
 }

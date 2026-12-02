@@ -21,6 +21,7 @@ import { createMissionFlow, type MissionFlow } from "../game/missionFlow";
 import { pointInRing } from "../data/geom";
 import type { ZooMap } from "../data/zooMap";
 import { createNavFlow, type NavFlow } from "../game/navFlow";
+import { createGateFlow, type GateFlow } from "../game/gateFlow";
 import { createStampFlow, type StampFlow } from "../game/stampFlow";
 import { createChallengeFlow, type ChallengeFlow } from "../game/challengeFlow";
 import { buildGraph } from "../game/pathGraph";
@@ -40,6 +41,7 @@ export interface Walker {
   player: Player; input: Input; cam: FollowCam; hud: Hud; chooser: Chooser;
   missions: MissionFlow;
   nav: NavFlow;
+  gates: GateFlow;
   stamps: StampFlow;
   challenge: ChallengeFlow;
   /** 載入畫面收掉時呼叫：網址有 #who 就直接開始，否則先選角色 */
@@ -83,6 +85,7 @@ export async function createWalker(zone: ZoneWorld, map: ZooMap, scene: THREE.Sc
   };
   const challenge = createChallengeFlow(zone, graph, scene, hud, input, zone.register, place);
   const nav = createNavFlow(map, zone, graph, input, hud, place, () => missions.current?.step?.at ?? null, () => (challenge.course ? [challenge.course.points[0]] : []));
+  const gates = createGateFlow(map, zone, scene, hud, zone.register, nav.leave); // 館區之間的拱門
   /** 選角色前轉到鏡頭拍得清楚的方向（不被告示牌、牆擋住，見 showAngle.ts） */
   const face = (): void => {
     const p = player.position, hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
@@ -95,7 +98,7 @@ export async function createWalker(zone: ZoneWorld, map: ZooMap, scene: THREE.Sc
   let buttons: ActionButtons | null = null;
   return {
     player, input, cam, hud, chooser,
-    missions, nav, stamps, challenge,
+    missions, nav, gates, stamps, challenge,
     intro() {
       const go = (): void => {
         if (name) hud.title(name.name, HUD_TEXT.titleSub, name.color);
@@ -121,6 +124,7 @@ export async function createWalker(zone: ZoneWorld, map: ZooMap, scene: THREE.Sc
         const move = hold ?? input, m = move.move, len = m.length();
         player.update(dt, move, cam.yaw + look.yaw);
         nav.update(dt, player.position, player.root.rotation.y, len > 0.1);
+        gates.update(dt, player.position, player.root.rotation.y, len > 0.1, challenge.state !== "idle");
         // 往後退、橫著走都不跟，不然鏡頭會繞到前面或一直繞圈
         const ahead = len > 0 ? THREE.MathUtils.clamp((m.y / len - CHASE_FROM) / (1 - CHASE_FROM), 0, 1) : 0;
         cam.update(player.position, dt, look, { heading: player.root.rotation.y, strength: ahead * len });

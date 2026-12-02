@@ -61,6 +61,16 @@ export function distToPolyline(p: Vec2, line: Vec2[]): number {
   return d;
 }
 
+/** 沿折線走 s 公尺的位置（超過終點就停在終點） */
+export function pointAlong(pts: Vec2[], s: number): Vec2 {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s <= l) return l > 0 ? [a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l] : a;
+    s -= l;
+  }
+  return pts[pts.length - 1];
+}
+
 /** 逐段走一條折線：每段給起點 a、單位方向 d、長度 len（長度近 0 的段跳過）；closed 時最後一點接回第一點 */
 export function forEachSegment(pts: Vec2[], closed: boolean, cb: (a: Vec2, d: Vec2, len: number) => void): void {
   const segs = closed ? pts.length : pts.length - 1;

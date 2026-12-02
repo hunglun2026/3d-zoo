@@ -1,4 +1,4 @@
-// 滑板挑戰接到遊戲上：挑賽道（skateChallenge.ts）、放拱門（world/challengeMarks.ts）與星星（world/pickups.ts）。
+// 滑板挑戰接到遊戲上：挑賽道（skateChallenge.ts）、放拱門（world/arches.ts）與星星（world/pickups.ts）。
 // 走進起點拱門 → 沒在板上就自動上板、站到起點 → 倒數 3、2、1 → 計時、吃星星 → 滑到終點出成績面板（前五名）。
 // 中途下板、離路線太遠、超過時間，就叫你再試一次。倒數與看成績時角色不動（walker.ts 讓這裡先接手輸入）。
 import * as THREE from "three";
@@ -6,7 +6,7 @@ import type { Vec2 } from "../data/geom";
 import { distToPolyline } from "../data/geom";
 import type { ZoneWorld } from "../world/zoneScene";
 import { createPickups } from "../world/pickups";
-import { createChallengeMarks } from "../world/challengeMarks";
+import { createArches } from "../world/arches";
 import { standCheck, type MoveInput, type Player } from "../actors/player";
 import type { Input } from "../actors/input";
 import { NO_REQUESTS } from "../actors/actions";
@@ -18,6 +18,7 @@ import { addRecord, pickCourse, records, type Course, type SkateRecord } from ".
 
 const START_R = 2.2;     // 離起點多近算走進拱門（公尺）
 const FINISH_R = 2.6;    // 離終點多近算到了（公尺）
+const ARCH_COLOR = { start: "#3aa564", finish: "#e0503a" } as const; // 起點綠、終點紅
 const STAR_R = 1.6;      // 離星星多近算吃到（公尺）
 const STAR_Y = 3;        // 高度差超過這個不算（公尺）：板上跳起來也吃得到
 const TOO_FAR = 15;      // 離賽道超過這麼遠算跑掉了（公尺）
@@ -49,7 +50,10 @@ export function createChallengeFlow(zone: ZoneWorld, graph: PathGraph, scene: TH
   const pts = course.points, first = pts[0], last = pts[pts.length - 1];
   const yaw = (a: Vec2, b: Vec2): number => Math.atan2(b[0] - a[0], b[1] - a[1]);
   const startYaw = yaw(first, pts[1]);
-  const marks = createChallengeMarks([{ at: first, yaw: startYaw, kind: "start" }, { at: last, yaw: yaw(pts[pts.length - 2], last), kind: "finish" }], zone.heightAt, register);
+  const marks = createArches([
+    { at: first, yaw: startYaw, label: HUD_TEXT.challenge.start, color: ARCH_COLOR.start },
+    { at: last, yaw: yaw(pts[pts.length - 2], last), label: HUD_TEXT.challenge.finish, color: ARCH_COLOR.finish },
+  ], zone.heightAt, register, "challenge-marks");
   const ground = course.stars.map(([x, z]) => new THREE.Vector3(x, zone.heightAt(x, z), z));
   const stars = createPickups("star", ground, "#ffd75a");
   scene.add(marks, stars.group);

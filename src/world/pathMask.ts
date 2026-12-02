@@ -12,15 +12,14 @@ const MAX_SIDE = 4096;   // 手機也吃得下的貼圖邊長上限；範圍太�
 export function createPathMask(rect: Rect, paths: { w: number; p: Vec2[] }[], aprons: Vec2[][], anisotropy: number): PathMask {
   const pxPerMeter = Math.min(MAX_PX_PER_M, MAX_SIDE / Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0));
   const w = Math.round((rect.x1 - rect.x0) * pxPerMeter), h = Math.round((rect.z1 - rect.z0) * pxPerMeter);
-  const cv = document.createElement("canvas");
-  cv.width = w; cv.height = h;
-  const g = cv.getContext("2d");
+  const raw = document.createElement("canvas");
+  raw.width = w; raw.height = h;
+  const g = raw.getContext("2d");
   if (!g) throw new Error("無法建立步道遮罩畫布");
   const px = (x: number): number => (x - rect.x0) * pxPerMeter;
   const pz = (z: number): number => (z - rect.z0) * pxPerMeter;
 
   g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-  g.filter = `blur(${(0.12 * pxPerMeter).toFixed(1)}px)`; // 只柔化一點點，邊緣仍清楚
   g.strokeStyle = "#fff"; g.fillStyle = "#fff";
   g.lineCap = "round"; g.lineJoin = "round";
   for (const path of paths) {
@@ -35,6 +34,15 @@ export function createPathMask(rect: Rect, paths: { w: number; p: Vec2[] }[], ap
     ring.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
     g.closePath(); g.fill();
   }
+  // 全部畫完才整張模糊一次：每筆都帶 filter 的話，每畫一條路就對整張圖做一次模糊，
+  // 大館區（雨林、非洲，三四千像素見方、上百條路）會讓顯示晶片卡 20～50 秒（2026-12-02 量）
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const out = cv.getContext("2d");
+  if (!out) throw new Error("無法建立步道遮罩畫布");
+  out.fillStyle = "#000"; out.fillRect(0, 0, w, h); // 模糊會讓最外圈變半透明，底下先塗黑
+  out.filter = `blur(${(0.12 * pxPerMeter).toFixed(1)}px)`; // 只柔化一點點，邊緣仍清楚
+  out.drawImage(raw, 0, 0);
 
   const texture = new THREE.CanvasTexture(cv);
   texture.flipY = false; // 第 0 列對應 rect.z0，著色器直接用 (z - z0) / 高 取樣
